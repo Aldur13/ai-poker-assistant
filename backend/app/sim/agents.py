@@ -3,10 +3,9 @@ Carlo (the sim needs to comfortably exceed 10k hands/min headless). Chen-formula
 percentile gates preflop play; made-hand class + draw-outs gate postflop play.
 Constructor thresholds are each agent's "skill level" — tune freely.
 
-Phase 5 seam: add `class LearningAgent(Agent)` here. It should consult
-app.learning.policy.PolicyTable (state-key -> action EV) instead of fixed thresholds,
-using this same ActionView/ActionDecision contract, so it drops into SimRunner/routes
-unchanged.
+LearningAgent (below) consults app.learning.policy.PolicyTable (state-key -> action EV)
+instead of fixed thresholds, using this same ActionView/ActionDecision contract, so it
+drops into SimRunner/routes unchanged.
 """
 from __future__ import annotations
 
@@ -14,23 +13,14 @@ import random
 from abc import ABC, abstractmethod
 
 from ..engine.draws import detect_draws, total_unique_outs
+from ..engine.evaluator import HAND_CLASS_ORDER as _HAND_CLASS_STRENGTH
 from ..engine.evaluator import evaluate_hand
 from ..engine.ranges import RangeModel
+from ..learning.abstraction import compute_features, to_key
+from ..learning.bluff import BluffTracker, board_texture
+from ..learning.opponents import OpponentProfiler
+from ..learning.policy import PolicyTable
 from .betting import Action, ActionDecision, ActionView
-
-# treys hand_class strings, ordinal-ranked worst to best.
-_HAND_CLASS_STRENGTH = {
-    "High Card": 0,
-    "Pair": 1,
-    "Two Pair": 2,
-    "Three of a Kind": 3,
-    "Straight": 4,
-    "Flush": 5,
-    "Full House": 6,
-    "Four of a Kind": 7,
-    "Straight Flush": 8,
-    "Royal Flush": 8,
-}
 
 
 class Agent(ABC):
@@ -188,3 +178,95 @@ class CallingStation(Agent):
                 if strength < 2:
                     return ActionDecision(Action.FOLD)
         return _call_or_check(legal)
+
+
+class LearningAgent(Agent):
+    """Policy-table-driven agent: consults `policy` (state_key -> action EV) via a softmax
+    with a decaying exploration floor. Falls back to the same cheap heuristics the
+    rule-based agents use (preflop percentile, made-hand strength, draw outs) for any state
+    the table hasn't visited yet, so early training hands still play sanely instead of
+    randomly. A `bluff` tracker can override a would-be passive action into a bet/raise
+    when the hand is weak (strength bucket <= 1) and the historical bluff success rate for
+    this spot clears a random roll — this is on top of, not instead of, the policy choice.
+    """
+
+    name = "Learning"
+
+    def __init__(
+        self,
+        policy: PolicyTable,
+        bluff: BluffTracker | None = None,
+        profiler: OpponentProfiler | None = None,
+        seat_names: dict[int, str] | None = None,
+        epsilon_start: float = 0.30,
+        epsilon_min: float = 0.02,
+        epsilon_decay_decisions: float = 200_000,
+        fallback_preflop_pct: float = 40.0,
+    ) -> None:
+        self.policy = policy
+        self.bluff = bluff
+        self.profiler = profiler
+        self.seat_names = seat_names or {}
+        self.epsilon_start = epsilon_start
+        self.epsilon_min = epsilon_min
+        self.epsilon_decay_decisions = max(1.0, epsilon_decay_decisions)
+        self.fallback_preflop_pct = fallback_preflop_pct
+        self.decisions_made = 0
+
+    def _epsilon(self) -> float:
+        """Linear decay from epsilon_start to epsilon_min over epsilon_decay_decisions
+        calls to act() — decisions, not hands, since a hand can contribute anywhere from 0
+        to several decisions per seat."""
+        t = min(1.0, self.decisions_made / self.epsilon_decay_decisions)
+        return self.epsilon_start + (self.epsilon_min - self.epsilon_start) * t
+
+    def _fallback_action(self, view: ActionView, legal: frozenset[Action]) -> Action:
+        """Same shape of heuristic as TightPassive/LooseAggressive, used only for states
+        the policy table hasn't accumulated any visits for yet."""
+        if not view.board:
+            pct = _preflop_percentile(view)
+            if pct > self.fallback_preflop_pct:
+                return Action.CHECK if Action.CHECK in legal else Action.FOLD
+            if pct <= self.fallback_preflop_pct / 3 and Action.RAISE in legal:
+                return Action.RAISE
+            return Action.CALL if Action.CALL in legal else Action.CHECK
+
+        strength = _made_hand_strength(view)
+        outs = _draw_outs(view)
+        if strength >= 2 and (Action.BET in legal or Action.RAISE in legal):
+            return Action.BET if Action.BET in legal else Action.RAISE
+        if strength >= 1 or outs >= 8:
+            return Action.CALL if Action.CALL in legal else Action.CHECK
+        if view.to_call == 0:
+            return Action.CHECK
+        return Action.FOLD
+
+    def act(self, view: ActionView, rng: random.Random) -> ActionDecision:
+        self.decisions_made += 1
+        legal = view.legal_actions
+        features = compute_features(view)
+        state_key = to_key(features)
+
+        if self.policy.has_state(state_key):
+            legal_names = [a.value for a in legal]
+            chosen = Action(self.policy.choose(state_key, legal_names, rng, self._epsilon()))
+        else:
+            chosen = self._fallback_action(view, legal)
+
+        if (
+            self.bluff is not None
+            and features.strength <= 1
+            and chosen not in (Action.BET, Action.RAISE)
+            and (Action.BET in legal or Action.RAISE in legal)
+        ):
+            opponents = [s for s in view.live_seats if s != view.seat]
+            opp_keys = [self.seat_names.get(s, f"seat{s}") for s in opponents]
+            opp_style = self.profiler.majority_style(opp_keys) if self.profiler else "Unrated"
+            texture = board_texture(view.board)
+            bluff_key = BluffTracker.bluff_state_key(features.position, features.opponents, texture, opp_style)
+            if rng.random() < self.bluff.bluff_frequency(bluff_key):
+                chosen = Action.BET if Action.BET in legal else Action.RAISE
+
+        if chosen in (Action.BET, Action.RAISE):
+            return ActionDecision(chosen, _bet_to(view, rng.choice([0.5, 0.66, 1.0])))
+        return ActionDecision(chosen)

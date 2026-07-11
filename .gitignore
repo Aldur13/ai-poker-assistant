@@ -6,6 +6,8 @@ __pycache__/
 **/.pytest_cache/
 backend/.venv/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 
 # Node / frontend

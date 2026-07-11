@@ -62,13 +62,14 @@ export interface DeckTrackResponse {
 
 // --- Simulator (Phase 4) ---
 
-export type AgentTypeId = 'random' | 'tight_passive' | 'loose_aggressive' | 'calling_station';
+export type AgentTypeId = 'random' | 'tight_passive' | 'loose_aggressive' | 'calling_station' | 'learning';
 
 export interface SimulateStartRequest {
   n_players: number;
   agent_types: AgentTypeId[];
   n_hands: number;
   seed?: number;
+  learning_enabled?: boolean;
 }
 
 export interface SimulateStartResponse {
@@ -110,3 +111,48 @@ export interface SimulationWsError {
 }
 
 export type SimulationWsMessage = SimulationTick | SimulationWsError;
+
+// --- Learning stats (Phase 5) ---
+
+export interface ActionMixEntry {
+  visits: number;
+  avg_return: number;
+}
+
+export interface StateSummary {
+  state_key: string;
+  description: string;
+  total_visits: number;
+  actions: Record<string, ActionMixEntry>;
+}
+
+export interface LearningCurvePoint {
+  hand_number: number;
+  avg_return_cumulative: number;
+  win_rate_cumulative: number;
+  avg_return_window: number;
+  win_rate_window: number;
+}
+
+export interface LearningStatsResponse {
+  states_learned: number;
+  top_states: StateSummary[];
+  bluff_success_rate: number;
+  curve: LearningCurvePoint[];
+  net_chips_total: number;
+  hands_sampled: number;
+}
+
+export interface OpponentProfileSummary {
+  name: string;
+  hands_played: number;
+  vpip: number;
+  pfr: number;
+  aggression_factor: number;
+  fold_to_raise: number;
+  style_label: string;
+}
+
+export interface OpponentStatsResponse {
+  profiles: OpponentProfileSummary[];
+}

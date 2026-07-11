@@ -92,6 +92,7 @@ class SimulateStartRequest(BaseModel):
     agent_types: list[str] = Field(..., min_length=2, max_length=6)
     n_hands: int = Field(..., ge=1, le=1_000_000)
     seed: Optional[int] = None
+    learning_enabled: bool = False
 
     @model_validator(mode="after")
     def _check_lengths(self) -> "SimulateStartRequest":
@@ -131,3 +132,49 @@ class SimulateSnapshot(BaseModel):
     hands_per_sec: float
     agents: list[AgentStatSnapshot]
     recent_hands: list[RecentHandSummary]
+
+
+# --- Learning stats (Phase 5) ---
+
+
+class ActionMixEntry(BaseModel):
+    visits: int
+    avg_return: float
+
+
+class StateSummary(BaseModel):
+    state_key: str
+    description: str
+    total_visits: int
+    actions: dict[str, ActionMixEntry]
+
+
+class LearningCurvePoint(BaseModel):
+    hand_number: int
+    avg_return_cumulative: float
+    win_rate_cumulative: float
+    avg_return_window: float
+    win_rate_window: float
+
+
+class LearningStatsResponse(BaseModel):
+    states_learned: int
+    top_states: list[StateSummary]
+    bluff_success_rate: float
+    curve: list[LearningCurvePoint]
+    net_chips_total: float
+    hands_sampled: int
+
+
+class OpponentProfileSummary(BaseModel):
+    name: str
+    hands_played: int
+    vpip: float
+    pfr: float
+    aggression_factor: float
+    fold_to_raise: float
+    style_label: str
+
+
+class OpponentStatsResponse(BaseModel):
+    profiles: list[OpponentProfileSummary]

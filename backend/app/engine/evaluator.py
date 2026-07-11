@@ -10,6 +10,21 @@ from .cards import Card
 
 _evaluator = _TreysEvaluator()
 
+# treys hand_class strings, ordinal-ranked worst (0) to best (8). Shared by agents.py
+# (heuristic gating) and learning/abstraction.py (postflop strength bucketing).
+HAND_CLASS_ORDER: dict[str, int] = {
+    "High Card": 0,
+    "Pair": 1,
+    "Two Pair": 2,
+    "Three of a Kind": 3,
+    "Straight": 4,
+    "Flush": 5,
+    "Full House": 6,
+    "Four of a Kind": 7,
+    "Straight Flush": 8,
+    "Royal Flush": 8,
+}
+
 
 @total_ordering
 @dataclass(frozen=True)

@@ -3,6 +3,8 @@ import type {
   AnalyzeResponse,
   DeckTrackRequest,
   DeckTrackResponse,
+  LearningStatsResponse,
+  OpponentStatsResponse,
   SimulateSnapshot,
   SimulateStartRequest,
   SimulateStartResponse,
@@ -70,4 +72,6 @@ export const api = {
     post<SimulateStartRequest, SimulateStartResponse>('/api/simulate/start', req),
   stopSimulation: (run_id: string) => post<{ run_id: string }, { status: string }>('/api/simulate/stop', { run_id }),
   simulationSnapshot: (runId: string) => get<SimulateSnapshot>(`/api/simulate/${runId}`),
+  learningStats: () => get<LearningStatsResponse>('/api/stats/learning'),
+  opponentStats: () => get<OpponentStatsResponse>('/api/stats/opponents'),
 };

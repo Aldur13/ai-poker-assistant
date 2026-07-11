@@ -2,6 +2,10 @@
 per-agent stats and reporting progress via callback. Busted seats rebuy between hands
 so a run can go indefinitely. Thread-safe snapshot() lets an API/WS layer poll state
 from a different thread than the one running the hand loop.
+
+`hand_sink` (optional) is called with every completed HandRecord — the hook
+routes_simulate.py uses to feed Trainer.observe() + batched SQLite persistence when
+`learning_enabled` is set, without SimRunner itself needing to know about learning/DB.
 """
 from __future__ import annotations
 
@@ -44,6 +48,7 @@ class SimRunner:
         big_blind: int = 2,
         seed: int | None = None,
         recent_hands_capacity: int = 5,
+        hand_sink: Callable[[HandRecord], None] | None = None,
     ) -> None:
         if len(agents) < 2:
             raise ValueError("need at least 2 agents")
@@ -56,6 +61,7 @@ class SimRunner:
         self.button_seat = 0
         self.stats = SimStats(agents={s: AgentStats(s, a.name) for s, a in agents.items()})
         self._recent_capacity = recent_hands_capacity
+        self.hand_sink = hand_sink
         self._stop = False
         self._pause = False
         self._hand_count = 0
@@ -95,6 +101,8 @@ class SimRunner:
             self._hand_count += 1
             self.button_seat = (self.button_seat + 1) % self.n_players
             self._ingest(record)
+            if self.hand_sink is not None:
+                self.hand_sink(record)
 
             if self._hand_count % progress_every == 0:
                 elapsed = time.monotonic() - start
