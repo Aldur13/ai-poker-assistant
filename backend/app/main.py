@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import Request
 
+from . import paths
 from .api import routes_analyze, routes_deck, routes_simulate, routes_stats, ws
 from .db.database import init_db
 
@@ -57,10 +58,11 @@ def health() -> dict[str, str]:
 def _resolve_static_dir() -> Path | None:
     """Robustly locate the built frontend (`frontend/dist`'s contents):
     1. `POKER_STATIC_DIR` env var, if set — explicit override for packaging.
-    2. Dev-repo layout: backend/app/main.py -> parents[2] == poker-assistant/, sibling
+    2. Frozen (PyInstaller) layout: `static/` bundled under `sys._MEIPASS`.
+    3. Dev-repo layout: backend/app/main.py -> parents[2] == poker-assistant/, sibling
        `frontend/dist/`.
-    3. Packaged layout: a `static/` directory placed next to this file (e.g. by a future
-       PyInstaller bundle step).
+    4. Packaged layout: a `static/` directory placed next to this file (e.g. a manual
+       packaging step that doesn't set POKER_STATIC_DIR).
     Returns None (and single-server mode is simply inactive) if nothing is found — the two-
     server dev workflow is unaffected either way.
     """
@@ -68,6 +70,11 @@ def _resolve_static_dir() -> Path | None:
     if override:
         p = Path(override)
         return p if p.is_dir() else None
+
+    if paths.is_frozen():
+        frozen_static = paths.bundle_dir() / "static"
+        if frozen_static.is_dir():
+            return frozen_static
 
     dev_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if dev_dist.is_dir():

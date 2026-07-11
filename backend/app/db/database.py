@@ -14,11 +14,14 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-# backend/app/db/database.py -> parents[2] == backend/
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "poker.db"
+from .. import paths
+
+# Writable: next to the exe when frozen (PyInstaller), backend/ in dev mode.
+DEFAULT_DB_PATH = paths.data_dir() / "poker.db"
 
 # Shipped demo asset (committed to git, unlike poker.db itself) — see scripts/pretrain.py.
-PRETRAINED_DB_PATH = Path(__file__).resolve().parents[2] / "poker.pretrained.db"
+# Read-only bundled asset: sys._MEIPASS when frozen, backend/ in dev mode.
+PRETRAINED_DB_PATH = paths.bundle_dir() / "poker.pretrained.db"
 
 
 def _enable_wal(engine: Engine) -> None:

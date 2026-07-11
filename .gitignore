@@ -19,6 +19,10 @@ frontend/dist/
 frontend/.vite/
 npm-debug.log*
 
+# PyInstaller build output (backend/poker_assistant.spec IS committed, not ignored)
+backend/build/
+backend/dist/
+
 # Editors / OS
 .vscode/
 .idea/
