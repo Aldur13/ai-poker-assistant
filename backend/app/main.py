@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import routes_analyze, routes_deck
+from .api import routes_analyze, routes_deck, routes_simulate, ws
 
 app = FastAPI(title="AI Texas Hold'em Poker Assistant")
 
@@ -19,6 +19,8 @@ app.add_middleware(
 
 app.include_router(routes_analyze.router)
 app.include_router(routes_deck.router)
+app.include_router(routes_simulate.router)
+app.include_router(ws.router)
 
 
 @app.get("/api/health")

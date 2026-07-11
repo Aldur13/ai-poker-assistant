@@ -82,3 +82,52 @@ class AnalyzeResponse(BaseModel):
     ev_by_action: EvByAction
     confidence: float
     explanation: list[str]
+
+
+# --- Simulator (Phase 4) ---
+
+
+class SimulateStartRequest(BaseModel):
+    n_players: int = Field(..., ge=2, le=6)
+    agent_types: list[str] = Field(..., min_length=2, max_length=6)
+    n_hands: int = Field(..., ge=1, le=1_000_000)
+    seed: Optional[int] = None
+
+    @model_validator(mode="after")
+    def _check_lengths(self) -> "SimulateStartRequest":
+        if len(self.agent_types) != self.n_players:
+            raise ValueError("agent_types length must equal n_players")
+        return self
+
+
+class SimulateStartResponse(BaseModel):
+    run_id: str
+
+
+class SimulateStopRequest(BaseModel):
+    run_id: str
+
+
+class AgentStatSnapshot(BaseModel):
+    seat: int
+    name: str
+    hands_played: int
+    hands_won: int
+    net_chips: int
+    win_rate: float
+    vpip: float
+
+
+class RecentHandSummary(BaseModel):
+    hand_number: int
+    board: list[str]
+    pot: int
+    winners: dict[str, int]  # seat (JSON keys are strings) -> chips won
+
+
+class SimulateSnapshot(BaseModel):
+    status: str  # running | stopped | done
+    hands_played: int
+    hands_per_sec: float
+    agents: list[AgentStatSnapshot]
+    recent_hands: list[RecentHandSummary]

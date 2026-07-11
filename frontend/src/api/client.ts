@@ -3,6 +3,9 @@ import type {
   AnalyzeResponse,
   DeckTrackRequest,
   DeckTrackResponse,
+  SimulateSnapshot,
+  SimulateStartRequest,
+  SimulateStartResponse,
 } from '../types';
 
 export class ApiError extends Error {
@@ -44,8 +47,27 @@ async function post<TReq, TRes>(path: string, body: TReq): Promise<TRes> {
   return (await res.json()) as TRes;
 }
 
+async function get<TRes>(path: string): Promise<TRes> {
+  const res = await fetch(path);
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const data = await res.json();
+      message = detailToMessage(data.detail);
+    } catch {
+      // response body wasn't JSON; fall back to statusText
+    }
+    throw new ApiError(res.status, message);
+  }
+  return (await res.json()) as TRes;
+}
+
 export const api = {
   analyze: (req: AnalyzeRequest) => post<AnalyzeRequest, AnalyzeResponse>('/api/analyze', req),
   trackDeck: (req: DeckTrackRequest) =>
     post<DeckTrackRequest, DeckTrackResponse>('/api/deck/track', req),
+  startSimulation: (req: SimulateStartRequest) =>
+    post<SimulateStartRequest, SimulateStartResponse>('/api/simulate/start', req),
+  stopSimulation: (run_id: string) => post<{ run_id: string }, { status: string }>('/api/simulate/stop', { run_id }),
+  simulationSnapshot: (runId: string) => get<SimulateSnapshot>(`/api/simulate/${runId}`),
 };
