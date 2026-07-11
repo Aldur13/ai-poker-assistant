@@ -168,31 +168,28 @@ def learning_curve(
     performance within that bucket). A seat that wins a hand uncontested without ever having
     to act leaves no decision row and is skipped — a small, documented sampling gap that
     only affects hands with zero voluntary actions from this agent.
+
+    Joins Decision -> Hand directly (rather than a separate `Hand.id.in_(hand_ids)` lookup)
+    so this doesn't blow past SQLite's ~32k bound-parameter ceiling once the demo DB has tens
+    of thousands of hands — a real failure hit while building the pretrained demo asset.
     """
-    decision_rows = session.execute(
-        select(Decision.hand_id, Decision.seat, Decision.result_chips)
+    rows = session.execute(
+        select(Decision.hand_id, Decision.seat, Decision.result_chips, Hand.winners)
+        .join(Hand, Hand.id == Decision.hand_id)
         .where(Decision.agent_name == agent_name)
         .order_by(Decision.hand_id)
     ).all()
-    if not decision_rows:
+    if not rows:
         return []
 
-    per_hand: dict[int, tuple[int, float]] = {}
-    for hand_id, seat, result_chips in decision_rows:
-        per_hand.setdefault(hand_id, (seat, result_chips))  # one row per hand is enough
+    per_hand: dict[int, tuple[float, bool]] = {}
+    for hand_id, seat, result_chips, winners in rows:
+        per_hand.setdefault(hand_id, (result_chips, str(seat) in winners))  # one row per hand is enough
 
-    hand_ids = sorted(per_hand)
-    winners_by_hand = {
-        h.id: h.winners
-        for h in session.execute(select(Hand).where(Hand.id.in_(hand_ids))).scalars().all()
-    }
-
-    points = []
-    for hand_id in hand_ids:
-        seat, chips = per_hand[hand_id]
-        won = str(seat) in winners_by_hand.get(hand_id, {})
-        points.append({"hand_id": hand_id, "net_chips": chips, "won": won})
-
+    points = [
+        {"hand_id": hand_id, "net_chips": chips, "won": won}
+        for hand_id, (chips, won) in sorted(per_hand.items())
+    ]
     return _downsample(points, max_points)
 
 

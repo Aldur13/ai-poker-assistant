@@ -5,6 +5,7 @@ hand batches while the stats API reads concurrently without lock contention.
 from __future__ import annotations
 
 import os
+import shutil
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -15,6 +16,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 # backend/app/db/database.py -> parents[2] == backend/
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "poker.db"
+
+# Shipped demo asset (committed to git, unlike poker.db itself) — see scripts/pretrain.py.
+PRETRAINED_DB_PATH = Path(__file__).resolve().parents[2] / "poker.pretrained.db"
 
 
 def _enable_wal(engine: Engine) -> None:
@@ -38,9 +42,21 @@ def create_engine_and_session(db_path: str | Path) -> tuple[Engine, sessionmaker
     return engine, session_factory
 
 
-engine, SessionLocal = create_engine_and_session(
-    os.environ.get("POKER_DB_PATH", DEFAULT_DB_PATH)
-)
+def _seed_from_pretrained_if_absent() -> None:
+    """First-run convenience: if the real poker.db doesn't exist yet and the shipped
+    poker.pretrained.db demo asset does, copy it into place so the app starts with an
+    already-trained policy table instead of a cold one. Only applies to the default path —
+    an explicit POKER_DB_PATH (tests, or an operator's own override) is left untouched."""
+    if DEFAULT_DB_PATH.exists() or not PRETRAINED_DB_PATH.is_file():
+        return
+    shutil.copy2(PRETRAINED_DB_PATH, DEFAULT_DB_PATH)
+
+
+_env_db_path = os.environ.get("POKER_DB_PATH")
+if _env_db_path is None:
+    _seed_from_pretrained_if_absent()
+
+engine, SessionLocal = create_engine_and_session(_env_db_path or DEFAULT_DB_PATH)
 
 
 def init_db(bind_engine: Engine | None = None) -> None:

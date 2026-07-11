@@ -9,6 +9,9 @@ backend/.venv/
 *.db-shm
 *.db-wal
 *.sqlite3
+# Shipped demo asset (pretrained policy/bluff/opponent tables + pruned hand history) —
+# committed on purpose so the app starts with a trained AI instead of a cold one.
+!backend/poker.pretrained.db
 
 # Node / frontend
 node_modules/

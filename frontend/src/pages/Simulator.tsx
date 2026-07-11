@@ -218,7 +218,11 @@ export function Simulator() {
         </section>
 
         {/* --- Dashboard column --- */}
-        <section className="space-y-4">
+        {/* min-w-0 overrides the grid item's default min-width:auto — without it, a wide
+            child (the Learning tab's min-w-[560px] tables) forces this whole track to grow,
+            which stretches the page horizontally on narrow viewports even though the table's
+            own wrapper already scrolls internally via overflow-x-auto. */}
+        <section className="min-w-0 space-y-4">
           <div className="flex gap-1 border-b border-white/10">
             {(['dashboard', 'learning'] as const).map((t) => (
               <button
@@ -362,6 +366,7 @@ function LearningTab({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
     async function poll() {
       try {
@@ -373,14 +378,19 @@ function LearningTab({ active }: { active: boolean }) {
         }
       } catch (e) {
         if (!cancelled) setFetchError(e instanceof ApiError ? e.message : 'Could not load learning stats.');
+      } finally {
+        // Self-throttling: schedule the next poll only once this one has resolved, rather
+        // than a fixed setInterval — the learning-stats query scans the full decision
+        // history and can take longer than the poll period once poker.db accumulates a lot
+        // of hands, and a fixed interval would pile up overlapping requests indefinitely.
+        if (!cancelled) timer = setTimeout(poll, LEARNING_STATS_POLL_MS);
       }
     }
 
     poll();
-    const interval = setInterval(poll, LEARNING_STATS_POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
     };
   }, [active]);
 

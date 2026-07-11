@@ -332,7 +332,9 @@ export function Assistant() {
         </section>
 
         {/* --- Results column --- */}
-        <section className="space-y-4">
+        {/* min-w-0: prevents this grid item's default min-width:auto from letting any wide
+            nested content stretch the whole page horizontally on narrow viewports. */}
+        <section className="min-w-0 space-y-4">
           {error && (
             <div className="rounded-lg border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-300">
               {error}
