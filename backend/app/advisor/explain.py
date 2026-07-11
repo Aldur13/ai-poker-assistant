@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from typing import Optional, Sequence
 
 from ..engine.cards import Card
 from ..engine.draws import Draw
 from ..engine.evaluator import HandResult
+from ..engine.ranges import RangeModel
 
 RANK_NAMES = {
     14: "Ace", 13: "King", 12: "Queen", 11: "Jack", 10: "Ten",
@@ -43,7 +44,7 @@ def _card_removal_notes(hole: Sequence[Card], board: Sequence[Card]) -> list[str
 class Explainer:
     def explain(
         self,
-        hand_result: HandResult,
+        hand_result: Optional[HandResult],
         draws: list[Draw],
         equity: float,
         pot: float,
@@ -54,7 +55,12 @@ class Explainer:
     ) -> list[str]:
         lines: list[str] = []
 
-        lines.append(f"Current hand: {hand_result.hand_class}.")
+        if hand_result is not None:
+            lines.append(f"Current hand: {hand_result.hand_class}.")
+        else:
+            hand = RangeModel.canonical_hand(hole[0], hole[1])
+            pct = RangeModel.percentile(hand)
+            lines.append(f"Starting hand: {hand} (top {pct:.1f}% of starting hands).")
 
         if draws:
             for d in draws:

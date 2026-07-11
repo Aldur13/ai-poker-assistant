@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(ellipse at top, #0f2e22 0%, #081810 55%, #050c09 100%);
+  color: #e9e4d8;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Thin gold-tinted scrollbars, poker-room touch */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.35);
+  border-radius: 6px;
+}

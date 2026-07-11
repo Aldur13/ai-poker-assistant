@@ -10,7 +10,7 @@ import random
 from itertools import combinations
 from typing import Iterable
 
-from .cards import Card, RANK_TO_INT, SUIT_CHARS
+from .cards import Card, INT_TO_RANK, RANK_TO_INT, SUIT_CHARS
 
 RANKS_HIGH_TO_LOW = "AKQJT98765432"
 
@@ -97,6 +97,21 @@ class RangeModel:
                     if s1 != s2:
                         combos.append((Card(_rank_val(hi), s1), Card(_rank_val(lo), s2)))
         return combos
+
+    @classmethod
+    def canonical_hand(cls, c1: Card, c2: Card) -> str:
+        """Convert two concrete hole cards to their canonical hand string, e.g. 'AKs', 'AKo', 'AA'."""
+        hi, lo = (c1, c2) if c1.rank >= c2.rank else (c2, c1)
+        hi_char, lo_char = INT_TO_RANK[hi.rank], INT_TO_RANK[lo.rank]
+        if hi.rank == lo.rank:
+            return hi_char + lo_char
+        return hi_char + lo_char + ("s" if hi.suit == lo.suit else "o")
+
+    @classmethod
+    def percentile(cls, hand: str) -> float:
+        """Smallest top-X% bucket containing this hand, e.g. AA -> ~0.6, 72o -> 100."""
+        idx = cls.ALL_HANDS.index(hand)
+        return (idx + 1) / len(cls.ALL_HANDS) * 100
 
     @classmethod
     def sample(
